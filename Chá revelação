@@ -1,0 +1,117 @@
+/site
+  /functions
+    save-name.js
+    get-names.js
+  confirmar.html
+  lista.html
+  _redirects
+// functions/save-name.js
+let nomes = [];
+
+exports.handler = async function(event, context) {
+  if (event.httpMethod !== "POST") {
+    return {
+      statusCode: 405,
+      body: "Método não permitido",
+    };
+  }
+  const { name } = JSON.parse(event.body);
+  if (!name) {
+    return {
+      statusCode: 400,
+      body: "Nome é obrigatório",
+    };
+  }
+  nomes.push({ name, timestamp: Date.now() });
+  return {
+    statusCode: 200,
+    body: JSON.stringify({ message: "Confirmado com sucesso" }),
+  };
+};
+// functions/get-names.js
+exports.handler = async function(event, context) {
+  const auth = event.headers["authorization"];
+  const senha = "SUA_SENHA_AQUI";  // defina uma senha segura
+
+  if (!auth || auth !== `Bearer ${senha}`) {
+    return {
+      statusCode: 401,
+      body: "Não autorizado",
+    };
+  }
+  // Aqui supomos que “nomes” esteja em escopo global (como no exemplo); 
+  // Em produção, seria um banco ou armazenamento persistente.
+  return {
+    statusCode: 200,
+    body: JSON.stringify(nomes),
+  };
+};
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Confirmar Presença</title>
+</head>
+<body>
+  <h1>Confirme seu nome</h1>
+  <input type="text" id="nome" placeholder="Seu nome">
+  <button onclick="confirmar()">Enviar</button>
+  <p id="msg"></p>
+
+  <script>
+    async function confirmar() {
+      const name = document.getElementById("nome").value;
+      if (!name.trim()) {
+        alert("Digite seu nome");
+        return;
+      }
+      const resp = await fetch("/.netlify/functions/save-name", {
+        method: "POST",
+        body: JSON.stringify({ name }),
+      });
+      const data = await resp.json();
+      if (resp.ok) {
+        document.getElementById("msg").innerText = data.message;
+      } else {
+        document.getElementById("msg").innerText = "Erro: " + data;
+      }
+    }
+  </script>
+</body>
+</html>
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Lista de Confirmados</title>
+</head>
+<body>
+  <h1>Convidados Confirmados</h1>
+  <ul id="lista"></ul>
+  <script>
+    const senha = prompt("Digite a senha:");
+    fetch("/.netlify/functions/get-names", {
+      headers: {
+        "Authorization": "Bearer " + senha
+      }
+    })
+    .then(resp => {
+      if (!resp.ok) throw new Error("Não autorizado");
+      return resp.json();
+    })
+    .then(nomes => {
+      const ul = document.getElementById("lista");
+      nomes.forEach(obj => {
+        const li = document.createElement("li");
+        li.innerText = obj.name;
+        ul.appendChild(li);
+      });
+    })
+    .catch(err => {
+      document.body.innerHTML = "<p>Acesso negado.</p>";
+      console.error(err);
+    });
+  </script>
+</body>
+</html>
+/functions/* /.netlify/functions/:splat 200
